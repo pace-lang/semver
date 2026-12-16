@@ -1,0 +1,33 @@
+/// SemVer 2.0.0 parsing, precedence comparison, and version requirement matching.
+
+export import version
+export import req
+
+/// Parses a strict SemVer 2.0.0 string into a `SemVer`.
+fn parse(input: string) -> Result<SemVer, string> {
+    return SemVer.parse(input)
+}
+
+/// Parses a SemVer requirement string into a `VersionReq`.
+fn parseReq(input: string) -> Result<VersionReq, string> {
+    return VersionReq.parse(input)
+}
+
+/// Parses `versionStr` and `reqStr`, returning whether the version satisfies the requirement.
+fn satisfies(versionStr: string, reqStr: string) -> Result<bool, string> {
+    let v = SemVer.parse(versionStr)?
+    let r = VersionReq.parse(reqStr)?
+    return ok(r.matches(v))
+}
+
+/// Compares two SemVer strings (`-1`, `0`, or `1`), ignoring build metadata.
+fn compare(a: string, b: string) -> Result<int, string> {
+    let va = SemVer.parse(a)?
+    let vb = SemVer.parse(b)?
+    return ok(va.compareTo(vb))
+}
+
+/// Returns `true` if `input` is a valid strict SemVer 2.0.0 string.
+fn isValid(input: string) -> bool {
+    return SemVer.parse(input).isOk()
+}

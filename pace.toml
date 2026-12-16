@@ -1,0 +1,11 @@
+[package]
+name = "semver"
+version = "0.1.0"
+description = "SemVer 2.0.0 parsing, comparison, and version requirement matching for Pace"
+license = "MIT"
+authors = ["Pace Team"]
+repository = "https://github.com/pace-lang/pace"
+keywords = ["semver", "version", "versioning", "constraint", "package"]
+
+[environment]
+sdk = ">=0.2.0"

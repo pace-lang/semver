@@ -1,0 +1,138 @@
+import semver as semver
+import semver show SemVer, VersionReq
+
+fn main() {
+    test("SemVer.parse valid SemVer 2.0.0 strings", () => {
+        let v1 = SemVer.parse("0.0.4")!
+        assertEq(v1.major, 0)
+        assertEq(v1.minor, 0)
+        assertEq(v1.patch, 4)
+        assertFalse(v1.isPrerelease())
+        assertFalse(v1.isStable())
+        assertEq(v1.toString(), "0.0.4")
+
+        let v2 = SemVer.parse("1.2.3-alpha.1+build.45")!
+        assertEq(v2.major, 1)
+        assertEq(v2.minor, 2)
+        assertEq(v2.patch, 3)
+        assertEq(v2.prerelease.len, 2)
+        assertEq(v2.prerelease[0], "alpha")
+        assertEq(v2.prerelease[1], "1")
+        assertEq(v2.build.len, 2)
+        assertEq(v2.build[0], "build")
+        assertEq(v2.build[1], "45")
+        assertTrue(v2.isPrerelease())
+        assertFalse(v2.isStable())
+        assertEq(v2.toString(), "1.2.3-alpha.1+build.45")
+
+        let v3 = SemVer.parse("2.0.0+20130313144700")!
+        assertTrue(v3.isStable())
+        assertFalse(v3.isPrerelease())
+        assertEq(v3.toString(), "2.0.0+20130313144700")
+    })
+
+    test("SemVer.parseLenient and validation errors", () => {
+        let vl = SemVer.parseLenient("  v1.4.0-rc.2  ")!
+        assertEq(vl.toString(), "1.4.0-rc.2")
+        let vu = SemVer.parseLenient("V2.0.1")!
+        assertEq(vu.toString(), "2.0.1")
+
+        assertErr(SemVer.parse(""))
+        assertErr(SemVer.parse("v1.0.0"))
+        assertErr(SemVer.parse("1.0"))
+        assertErr(SemVer.parse("1.0.0.0"))
+        assertErr(SemVer.parse("01.0.0"))
+        assertErr(SemVer.parse("1.02.0"))
+        assertErr(SemVer.parse("1.0.03"))
+        assertErr(SemVer.parse("1.0.0-"))
+        assertErr(SemVer.parse("1.0.0+"))
+        assertErr(SemVer.parse("1.0.0-01"))
+        assertErr(SemVer.parse("1.0.0-alpha..1"))
+        assertErr(SemVer.parse("1.0.0-alpha_1"))
+        assertErr(SemVer.parse("1.0.0+build_1"))
+
+        assertTrue(semver.isValid("1.2.3"))
+        assertFalse(semver.isValid("v1.2.3"))
+        assertEq(semver.parse("1.2.3")!.toString(), "1.2.3")
+    })
+
+    test("SemVer precedence comparison (SemVer 2.0.0 §11)", () => {
+        // 1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-alpha.beta < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0
+        let chain = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0"]
+        var i = 0
+
+        while i + 1 < chain.len {
+            let a = SemVer.parse(chain[i])!
+            let b = SemVer.parse(chain[i + 1])!
+            assertTrue(a.lt(b), "${chain[i]} < ${chain[i + 1]}")
+            assertTrue(b.gt(a), "${chain[i + 1]} > ${chain[i]}")
+            assertEq(semver.compare(chain[i], chain[i + 1])!, -1)
+            i = i + 1
+        }
+
+        // Build metadata does not affect precedence
+        let b1 = SemVer.parse("1.0.0+build.1")!
+        let b2 = SemVer.parse("1.0.0+build.2")!
+        assertTrue(b1.equals(b2))
+        assertEq(b1.compareTo(b2), 0)
+        assertTrue(b1.le(b2))
+        assertTrue(b1.ge(b2))
+    })
+
+    test("SemVer bumping and builders", () => {
+        let base = SemVer.parse("1.2.3-rc.1+sha.abc")!
+        assertEq(base.bumpPatch().toString(), "1.2.4")
+        assertEq(base.bumpMinor().toString(), "1.3.0")
+        assertEq(base.bumpMajor().toString(), "2.0.0")
+        assertEq(SemVer(1, 2, 3).withPrerelease(["beta", "2"]).withBuild(["exp"]).toString(), "1.2.3-beta.2+exp")
+    })
+
+    test("VersionReq operators, ranges, wildcards, and OR clauses", () => {
+        // Caret ^
+        assertTrue(semver.satisfies("1.5.2", "^1.2.3")!)
+        assertFalse(semver.satisfies("1.2.2", "^1.2.3")!)
+        assertFalse(semver.satisfies("2.0.0", "^1.2.3")!)
+        assertTrue(semver.satisfies("0.2.5", "^0.2.3")!)
+        assertFalse(semver.satisfies("0.3.0", "^0.2.3")!)
+        assertTrue(semver.satisfies("0.0.3", "^0.0.3")!)
+        assertFalse(semver.satisfies("0.0.4", "^0.0.3")!)
+
+        // Tilde ~
+        assertTrue(semver.satisfies("1.2.9", "~1.2.3")!)
+        assertFalse(semver.satisfies("1.3.0", "~1.2.3")!)
+        assertTrue(semver.satisfies("1.9.0", "~1")!)
+        assertFalse(semver.satisfies("2.0.0", "~1")!)
+
+        // Exact & inequalities
+        assertTrue(semver.satisfies("1.2.3", "=1.2.3")!)
+        assertTrue(semver.satisfies("1.2.3", "1.2.3")!)
+        assertFalse(semver.satisfies("1.2.4", "1.2.3")!)
+        assertTrue(semver.satisfies("1.5.0", ">=1.2.0, <2.0.0")!)
+        assertFalse(semver.satisfies("2.0.0", ">=1.2.0, <2.0.0")!)
+
+        // Wildcards & OR
+        assertTrue(VersionReq.any().matches(SemVer.parse("9.8.7")!))
+        assertTrue(semver.satisfies("1.4.9", "1.*")!)
+        assertFalse(semver.satisfies("2.0.0", "1.*")!)
+        assertTrue(semver.satisfies("1.2.8", "1.2.*")!)
+        assertTrue(semver.satisfies("2.3.0", "^1.0.0 || ^2.0.0")!)
+        assertFalse(semver.satisfies("3.0.0", "^1.0.0 || ^2.0.0")!)
+    })
+
+    test("VersionReq pre-release matching and error cases", () => {
+        assertFalse(semver.satisfies("1.3.0-alpha.1", "^1.2.0")!)
+        assertTrue(semver.satisfies("1.2.3-beta.2", ">=1.2.3-beta.1, <1.3.0")!)
+        assertFalse(semver.satisfies("1.2.3-alpha.1", ">=1.2.3-beta.1, <1.3.0")!)
+        assertFalse(semver.satisfies("1.2.4-alpha.1", ">=1.2.3-beta.1, <1.3.0")!)
+
+        let exactReq = VersionReq.exact(SemVer(1, 2, 3))
+        assertTrue(exactReq.matches(SemVer(1, 2, 3)))
+        assertEq(exactReq.toString(), "=1.2.3")
+
+        assertErr(semver.parseReq(""))
+        assertErr(semver.parseReq(">= "))
+        assertErr(semver.parseReq("^1.0 || "))
+        assertErr(semver.parseReq("1.*.0"))
+        assertErr(semver.parseReq("1.2-alpha"))
+    })
+}
