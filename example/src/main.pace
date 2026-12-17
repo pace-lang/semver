@@ -1,16 +1,19 @@
-import semver as semver
-import semver show SemVer, VersionReq
+import semver { SemVer, VersionReq, SemVerStringExt, SemVerListExt }
 
 fn main() {
-    let v = SemVer.parse("1.4.2-rc.1+build.42")!
+    let v = "1.4.2-rc.1+build.42".toSemVer()!
     println("Parsed: ${v.toString()} (prerelease=${v.isPrerelease()}, stable=${v.isStable()})")
 
     let next = v.bumpMinor()
     println("Next minor: ${next.toString()}")
 
-    let req = VersionReq.parse(">=1.2.0, <2.0.0")!
+    let req = ">=1.2.0 <2.0.0".toVersionReq()!
     println("${next.toString()} matches ${req.toString()}: ${req.matches(next)}")
 
-    let ok = semver.satisfies("1.5.0", "^1.2.0")!
+    let ok = "1.5.0".satisfies("^1.2.0")!
     println("1.5.0 satisfies ^1.2.0: ${ok}")
+
+    let candidates = ["1.0.0".toSemVer()!, "1.4.0".toSemVer()!, "2.0.0".toSemVer()!]
+    let best = candidates.maxMatching(req)!
+    println("Best matching ${req.toString()}: ${best.toString()}")
 }

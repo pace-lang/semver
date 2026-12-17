@@ -1,0 +1,206 @@
+/// Dart-style extension blocks for `string`, `SemVer`, and `List<SemVer>`.
+
+import req { VersionReq }
+import version { SemVer }
+
+/// SemVer parsing, validation, and requirement-matching extensions on `string`.
+export extension SemVerStringExt on string {
+
+    /// Parses this string as a strict SemVer 2.0.0 version.
+    fn toSemVer() -> Result<SemVer, string> {
+        return SemVer.parse(self)
+    }
+
+    /// Parses this string as a SemVer 2.0.0 version after trimming and stripping an optional `v`/`V` prefix.
+    fn toSemVerLenient() -> Result<SemVer, string> {
+        return SemVer.parseLenient(self)
+    }
+
+    /// Parses this string as a `VersionReq` expression.
+    fn toVersionReq() -> Result<VersionReq, string> {
+        return VersionReq.parse(self)
+    }
+
+    /// Returns `true` if this string is a valid strict SemVer 2.0.0 version.
+    fn isValidSemVer() -> bool {
+        return SemVer.parse(self).isOk()
+    }
+
+    /// Parses `self` as a `SemVer` and `reqStr` as a `VersionReq`, returning whether `self` satisfies `reqStr`.
+    fn satisfies(reqStr: string) -> Result<bool, string> {
+        let v = SemVer.parse(self)?
+        let r = VersionReq.parse(reqStr)?
+        return ok(r.matches(v))
+    }
+
+    /// Parses `self` as a `SemVer` and returns whether it satisfies `req`.
+    fn satisfiesReq(req: VersionReq) -> Result<bool, string> {
+        let v = SemVer.parse(self)?
+        return ok(req.matches(v))
+    }
+
+    /// Compares `self` and `other` as SemVer 2.0.0 strings (`-1`, `0`, or `1`), ignoring build metadata.
+    fn compareSemVer(other: string) -> Result<int, string> {
+        let a = SemVer.parse(self)?
+        let b = SemVer.parse(other)?
+        return ok(a.compareTo(b))
+    }
+}
+
+/// Requirement-matching extensions on `SemVer`.
+export extension SemVerExt on SemVer {
+
+    /// Returns `true` if this version satisfies `req`.
+    fn satisfies(req: VersionReq) -> bool {
+        return req.matches(self)
+    }
+
+    /// Parses `reqStr` as a `VersionReq` and returns whether this version satisfies it.
+    fn satisfiesStr(reqStr: string) -> Result<bool, string> {
+        let r = VersionReq.parse(reqStr)?
+        return ok(r.matches(self))
+    }
+}
+
+/// Sorting, extrema, and requirement-filtering extensions on `List<SemVer>`.
+export extension SemVerListExt on List<SemVer> {
+
+    /// Returns a new list sorted in ascending SemVer precedence.
+    fn sorted() -> List<SemVer> {
+        var out: List<SemVer> = []
+        var i = 0
+
+        while i < self.len {
+            out.push(self[i])
+            i = i + 1
+        }
+
+        // Insertion sort preserves relative order of equal-precedence versions.
+        var j = 1
+
+        while j < out.len {
+            let key = out[j]
+            var k = j - 1
+
+            while k >= 0 && out[k].gt(key) {
+                out[k + 1] = out[k]
+                k = k - 1
+            }
+
+            out[k + 1] = key
+            j = j + 1
+        }
+
+        return out
+    }
+
+    /// Returns a new list sorted in descending SemVer precedence.
+    fn sortedDesc() -> List<SemVer> {
+        let asc = self.sorted()
+        var out: List<SemVer> = []
+        var i = asc.len - 1
+
+        while i >= 0 {
+            out.push(asc[i])
+            i = i - 1
+        }
+
+        return out
+    }
+
+    /// Returns the highest-precedence version in the list, or `null` if empty.
+    fn maxVersion() -> SemVer? {
+        if self.len == 0 {
+            return null
+        }
+
+        var best = self[0]
+        var i = 1
+
+        while i < self.len {
+            if self[i].gt(best) {
+                best = self[i]
+            }
+
+            i = i + 1
+        }
+
+        return best
+    }
+
+    /// Returns the lowest-precedence version in the list, or `null` if empty.
+    fn minVersion() -> SemVer? {
+        if self.len == 0 {
+            return null
+        }
+
+        var best = self[0]
+        var i = 1
+
+        while i < self.len {
+            if self[i].lt(best) {
+                best = self[i]
+            }
+
+            i = i + 1
+        }
+
+        return best
+    }
+
+    /// Returns a new list containing only versions that satisfy `req`.
+    fn matching(req: VersionReq) -> List<SemVer> {
+        var out: List<SemVer> = []
+        var i = 0
+
+        while i < self.len {
+            if req.matches(self[i]) {
+                out.push(self[i])
+            }
+
+            i = i + 1
+        }
+
+        return out
+    }
+
+    /// Returns the highest-precedence version in the list that satisfies `req`, or `null` if none match.
+    fn maxMatching(req: VersionReq) -> SemVer? {
+        var best: SemVer? = null
+        var i = 0
+
+        while i < self.len {
+            let v = self[i]
+
+            if req.matches(v) {
+                if best == null || v.gt(best!) {
+                    best = v
+                }
+            }
+
+            i = i + 1
+        }
+
+        return best
+    }
+
+    /// Returns the lowest-precedence version in the list that satisfies `req`, or `null` if none match.
+    fn minMatching(req: VersionReq) -> SemVer? {
+        var best: SemVer? = null
+        var i = 0
+
+        while i < self.len {
+            let v = self[i]
+
+            if req.matches(v) {
+                if best == null || v.lt(best!) {
+                    best = v
+                }
+            }
+
+            i = i + 1
+        }
+
+        return best
+    }
+}

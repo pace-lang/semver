@@ -1,12 +1,13 @@
-import semver as semver
-import semver show SemVer, VersionReq
+import semver { SemVer, VersionReq, SemVerStringExt, SemVerListExt }
 
 fn main() {
     test("example uses semver", () => {
-        let v = SemVer.parse("1.2.3")!
+        let v = "1.2.3".toSemVer()!
         assertEq(v.bumpMinor().toString(), "1.3.0")
-        assertTrue(semver.satisfies("1.5.0", "^1.2.0")!)
-        let req = VersionReq.parse(">=1.0.0, <2.0.0")!
+        assertTrue("1.5.0".satisfies("^1.2.0")!)
+        let req = ">=1.0.0 <2.0.0".toVersionReq()!
         assertTrue(req.matches(v))
+        let best = ["1.0.0".toSemVer()!, "1.5.0".toSemVer()!, "2.0.0".toSemVer()!].maxMatching(req)!
+        assertEq(best.toString(), "1.5.0")
     })
 }

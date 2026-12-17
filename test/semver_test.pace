@@ -1,5 +1,11 @@
 import semver as semver
-import semver show SemVer, VersionReq
+import semver {
+    SemVer,
+    VersionReq,
+    SemVerStringExt,
+    SemVerExt,
+    SemVerListExt,
+}
 
 fn main() {
     test("SemVer.parse valid SemVer 2.0.0 strings", () => {
@@ -81,6 +87,7 @@ fn main() {
 
     test("SemVer bumping and builders", () => {
         let base = SemVer.parse("1.2.3-rc.1+sha.abc")!
+        assertEq(base.core().toString(), "1.2.3")
         assertEq(base.bumpPatch().toString(), "1.2.4")
         assertEq(base.bumpMinor().toString(), "1.3.0")
         assertEq(base.bumpMajor().toString(), "2.0.0")
@@ -134,5 +141,61 @@ fn main() {
         assertErr(semver.parseReq("^1.0 || "))
         assertErr(semver.parseReq("1.*.0"))
         assertErr(semver.parseReq("1.2-alpha"))
+    })
+
+    test("VersionReq space-separated comparators", () => {
+        let r1 = ">=1.2.0 <2.0.0".toVersionReq()!
+        assertTrue(r1.matches("1.5.0".toSemVer()!))
+        assertFalse(r1.matches("2.0.0".toSemVer()!))
+
+        let r2 = ">= 1.2.0 < 2.0.0".toVersionReq()!
+        assertTrue(r2.matches("1.2.0".toSemVer()!))
+        assertFalse(r2.matches("1.1.9".toSemVer()!))
+    })
+
+    test("SemVerStringExt and SemVerExt extensions", () => {
+        let v = "1.4.0-rc.1".toSemVer()!
+        assertEq(v.major, 1)
+        assertTrue("1.4.0".isValidSemVer())
+        assertFalse("v1.4.0".isValidSemVer())
+        assertEq("  v2.1.0  ".toSemVerLenient()!.toString(), "2.1.0")
+
+        assertTrue("1.5.0".satisfies("^1.2.0")!)
+        assertFalse("2.0.0".satisfies("^1.2.0")!)
+        let req = "^1.2.0".toVersionReq()!
+        assertTrue("1.5.0".satisfiesReq(req)!)
+        assertTrue(v.core().satisfies(req))
+        assertTrue(v.core().satisfiesStr("^1.2.0")!)
+        assertEq("1.0.0-alpha".compareSemVer("1.0.0")!, -1)
+    })
+
+    test("SemVerListExt sorting, extrema, and matching", () => {
+        let versions = ["2.0.0".toSemVer()!, "1.0.0-alpha".toSemVer()!, "1.2.0".toSemVer()!, "1.0.0".toSemVer()!, "1.10.0".toSemVer()!]
+
+        let asc = versions.sorted()
+        assertEq(asc[0].toString(), "1.0.0-alpha")
+        assertEq(asc[1].toString(), "1.0.0")
+        assertEq(asc[2].toString(), "1.2.0")
+        assertEq(asc[3].toString(), "1.10.0")
+        assertEq(asc[4].toString(), "2.0.0")
+
+        let desc = versions.sortedDesc()
+        assertEq(desc[0].toString(), "2.0.0")
+        assertEq(desc[4].toString(), "1.0.0-alpha")
+
+        assertEq(versions.maxVersion()!.toString(), "2.0.0")
+        assertEq(versions.minVersion()!.toString(), "1.0.0-alpha")
+
+        let req = "^1.0.0".toVersionReq()!
+        let matched = versions.matching(req)
+        assertLen(matched, 3)
+        assertEq(versions.maxMatching(req)!.toString(), "1.10.0")
+        assertEq(versions.minMatching(req)!.toString(), "1.0.0")
+
+        let empty: List<SemVer> = []
+        assertNull(empty.maxVersion())
+        assertNull(empty.minVersion())
+        assertNull(versions.maxMatching(">=9.0.0".toVersionReq()!))
+        assertNull(versions.minMatching(">=9.0.0".toVersionReq()!))
     })
 }

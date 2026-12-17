@@ -1,151 +1,194 @@
 /// SemVer 2.0.0 version representation, parsing, comparison, and bumping.
-
-private fn _isAsciiDigit(b: int) -> bool {
+fn _isAsciiDigit(b: int) -> bool {
     return b >= 48 && b <= 57
 }
 
-private fn _isIdentChar(b: int) -> bool {
-    return (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 45
+fn _isIdentChar(b: int) -> bool {
+    return b >= 48 && b <= 57 || b >= 65 && b <= 90 || b >= 97 && b <= 122 || b == 45
 }
 
-private fn _isAllDigits(s: string) -> bool {
+fn _isAllDigits(s: string) -> bool {
     let n = s.byteLen
+
     if n == 0 {
         return false
     }
+
     var i = 0
+
     while i < n {
         if !_isAsciiDigit(s.byteAt(i)) {
             return false
         }
+
         i = i + 1
     }
+
     return true
 }
 
-private fn _parseCoreUint(s: string, label: string) -> Result<int, string> {
+fn _parseCoreUint(s: string, label: string) -> Result<int, string> {
     let n = s.byteLen
+
     if n == 0 {
         return error("Empty ${label} version component")
     }
+
     if n > 1 && s.byteAt(0) == 48 {
         return error("Invalid ${label} version component '${s}': leading zeros are not allowed")
     }
+
     var i = 0
+
     while i < n {
         if !_isAsciiDigit(s.byteAt(i)) {
             return error("Invalid ${label} version component '${s}': expected digits")
         }
+
         i = i + 1
     }
+
     let val = s.toInt() catch _ {
         return error("Version component '${s}' overflows integer range")
     }
+
     return ok(val)
 }
 
-private fn _validateIdentList(raw: string, allowLeadingZeroNumeric: bool, label: string) -> Result<List<string>, string> {
+fn _validateIdentList(raw: string, allowLeadingZeroNumeric: bool, label: string) -> Result<List<string>, string> {
     if raw.byteLen == 0 {
         return error("Empty ${label} metadata")
     }
+
     let parts = raw.split(".")
     var i = 0
+
     while i < parts.len {
         let part = parts[i]
         let pn = part.byteLen
+
         if pn == 0 {
             return error("Empty identifier in ${label} metadata")
         }
+
         var j = 0
+
         while j < pn {
             if !_isIdentChar(part.byteAt(j)) {
                 return error("Invalid character in ${label} identifier '${part}'")
             }
+
             j = j + 1
         }
+
         if !allowLeadingZeroNumeric && _isAllDigits(part) && pn > 1 && part.byteAt(0) == 48 {
             return error("Numeric ${label} identifier '${part}' must not have leading zeros")
         }
+
         i = i + 1
     }
+
     return ok(parts)
 }
 
-private fn _compareNumericStrings(a: string, b: string) -> int {
+fn _compareNumericStrings(a: string, b: string) -> int {
     if a.byteLen != b.byteLen {
         if a.byteLen < b.byteLen {
             return -1
         }
+
         return 1
     }
+
     let n = a.byteLen
     var i = 0
+
     while i < n {
         let ba = a.byteAt(i)
         let bb = b.byteAt(i)
+
         if ba != bb {
             if ba < bb {
                 return -1
             }
+
             return 1
         }
+
         i = i + 1
     }
+
     return 0
 }
 
-private fn _compareAsciiStrings(a: string, b: string) -> int {
+fn _compareAsciiStrings(a: string, b: string) -> int {
     let na = a.byteLen
     let nb = b.byteLen
+
     let minLen = if na < nb {
         na
     } else {
         nb
     }
+
     var i = 0
+
     while i < minLen {
         let ba = a.byteAt(i)
         let bb = b.byteAt(i)
+
         if ba != bb {
             if ba < bb {
                 return -1
             }
+
             return 1
         }
+
         i = i + 1
     }
+
     if na < nb {
         return -1
     }
+
     if na > nb {
         return 1
     }
+
     return 0
 }
 
-private fn _comparePrerelease(a: List<string>, b: List<string>) -> int {
+fn _comparePrerelease(a: List<string>, b: List<string>) -> int {
     if a.len == 0 && b.len == 0 {
         return 0
     }
+
     if a.len == 0 {
         return 1
     }
+
     if b.len == 0 {
         return -1
     }
+
     let minLen = if a.len < b.len {
         a.len
     } else {
         b.len
     }
+
     var i = 0
+
     while i < minLen {
         let pa = a[i]
         let pb = b[i]
         let aNum = _isAllDigits(pa)
         let bNum = _isAllDigits(pb)
+
         if aNum && bNum {
             let cmp = _compareNumericStrings(pa, pb)
+
             if cmp != 0 {
                 return cmp
             }
@@ -153,27 +196,34 @@ private fn _comparePrerelease(a: List<string>, b: List<string>) -> int {
             if aNum && !bNum {
                 return -1
             }
+
             if !aNum && bNum {
                 return 1
             }
+
             let cmp = _compareAsciiStrings(pa, pb)
+
             if cmp != 0 {
                 return cmp
             }
         }
+
         i = i + 1
     }
+
     if a.len < b.len {
         return -1
     }
+
     if a.len > b.len {
         return 1
     }
+
     return 0
 }
 
 /// A parsed Semantic Versioning 2.0.0 version.
-class SemVer {
+export class SemVer {
     var major: int
     var minor: int
     var patch: int
@@ -193,26 +243,33 @@ class SemVer {
         if input.byteLen == 0 {
             return error("Empty version string")
         }
+
         var mainAndPre = input
         var buildIds: List<string> = []
         let plusIdx = input.indexOf("+")
+
         if plusIdx >= 0 {
             let buildStr = input.sliceBytes(plusIdx + 1, input.byteLen)
             buildIds = _validateIdentList(buildStr, true, "build")?
             mainAndPre = input.sliceBytes(0, plusIdx)
         }
+
         var coreStr = mainAndPre
         var preIds: List<string> = []
         let dashIdx = mainAndPre.indexOf("-")
+
         if dashIdx >= 0 {
             let preStr = mainAndPre.sliceBytes(dashIdx + 1, mainAndPre.byteLen)
             preIds = _validateIdentList(preStr, false, "pre-release")?
             coreStr = mainAndPre.sliceBytes(0, dashIdx)
         }
+
         let coreParts = coreStr.split(".")
+
         if coreParts.len != 3 {
             return error("Invalid SemVer '${input}': expected MAJOR.MINOR.PATCH")
         }
+
         let maj = _parseCoreUint(coreParts[0], "major")?
         let min = _parseCoreUint(coreParts[1], "minor")?
         let pat = _parseCoreUint(coreParts[2], "patch")?
@@ -222,9 +279,11 @@ class SemVer {
     /// Parses a SemVer string after trimming whitespace and stripping an optional leading `v`/`V`.
     static fn parseLenient(input: string) -> Result<SemVer, string> {
         let trimmed = input.trim()
+
         if trimmed.byteLen > 0 && (trimmed.byteAt(0) == 118 || trimmed.byteAt(0) == 86) {
             return SemVer.parse(trimmed.sliceBytes(1, trimmed.byteLen))
         }
+
         return SemVer.parse(trimmed)
     }
 
@@ -244,20 +303,26 @@ class SemVer {
             if self.major < other.major {
                 return -1
             }
+
             return 1
         }
+
         if self.minor != other.minor {
             if self.minor < other.minor {
                 return -1
             }
+
             return 1
         }
+
         if self.patch != other.patch {
             if self.patch < other.patch {
                 return -1
             }
+
             return 1
         }
+
         return _comparePrerelease(self.prerelease, other.prerelease)
     }
 
@@ -311,6 +376,11 @@ class SemVer {
         return SemVer(self.major, self.minor, self.patch, self.prerelease, ids)
     }
 
+    /// Returns a copy of this version without pre-release or build metadata (`MAJOR.MINOR.PATCH`).
+    fn core() -> SemVer {
+        return SemVer(self.major, self.minor, self.patch, [], [])
+    }
+
     /// Formats this version as a canonical SemVer 2.0.0 string.
     fn toString() -> string {
         let sb = StringBuilder()
@@ -319,14 +389,17 @@ class SemVer {
         sb.appendInt(self.minor)
         sb.append(".")
         sb.appendInt(self.patch)
+
         if self.prerelease.len > 0 {
             sb.append("-")
             sb.append(self.prerelease.join("."))
         }
+
         if self.build.len > 0 {
             sb.append("+")
             sb.append(self.build.join("."))
         }
+
         return sb.toString()
     }
 }

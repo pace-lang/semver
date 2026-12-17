@@ -11,18 +11,20 @@ pace add semver
 ## Quickstart
 
 ```pace
-import semver as semver
-import semver show SemVer, VersionReq
+import semver { SemVer, VersionReq, SemVerStringExt, SemVerListExt }
 
 fn main() {
-    let v = SemVer.parse("1.4.2-rc.1+build.42")!
+    let v = "1.4.2-rc.1+build.42".toSemVer()!
     println("major=${v.major}, prerelease=${v.isPrerelease()}")
 
-    let req = VersionReq.parse(">=1.2.0, <2.0.0")!
-    println("matches=${req.matches(SemVer.parse("1.5.0")!)}")
+    let req = ">=1.2.0 <2.0.0".toVersionReq()!
+    println("matches=${req.matches("1.5.0".toSemVer()!)}")
 
-    let ok = semver.satisfies("1.5.0", "^1.2.0")!
+    let ok = "1.5.0".satisfies("^1.2.0")!
     println("satisfies=${ok}")
+
+    let best = ["1.0.0".toSemVer()!, "1.5.0".toSemVer()!, "2.0.0".toSemVer()!].maxMatching(req)!
+    println("best=${best.toString()}")
 }
 ```
 
@@ -49,6 +51,7 @@ fn main() {
   - `toString() -> string`
 - **Bumping & Builders:**
   - `bumpMajor()`, `bumpMinor()`, `bumpPatch()` (clear pre-release and build metadata)
+  - `core()` (strip pre-release and build metadata, keeping `MAJOR.MINOR.PATCH`)
   - `withPrerelease(ids: List<string>)`, `withBuild(ids: List<string>)`
 
 ### `VersionReq`
@@ -60,8 +63,19 @@ fn main() {
 
 **Supported requirement syntax:**
 - **Operators:** `=` (or bare `1.2.3`), `>`, `>=`, `<`, `<=`, `^` (caret: compatible within major, or minor when `0.x`, or patch when `0.0.x`), `~` (tilde: patch-level updates), and `*` wildcards (`*`, `1.*`, `1.2.*`).
-- **Combinators:** Comma-separated AND clauses (`>=1.2.0, <2.0.0`) and `||`-separated OR clauses (`^1.0.0 || ^2.0.0`).
+- **Combinators:** Comma-separated or space-separated AND clauses (`>=1.2.0, <2.0.0` or `>=1.2.0 <2.0.0`) and `||`-separated OR clauses (`^1.0.0 || ^2.0.0`).
 - **Pre-release rule:** Pre-release versions only match an AND clause if at least one comparator in that clause specifies a pre-release tag on the same `(major, minor, patch)` tuple.
+
+### Extensions (`import semver { SemVerStringExt, SemVerExt, SemVerListExt }`)
+
+- **`SemVerStringExt` on `string`:**
+  - `toSemVer()`, `toSemVerLenient()`, `toVersionReq()`, `isValidSemVer()`
+  - `satisfies(reqStr: string)`, `satisfiesReq(req: VersionReq)`, `compareSemVer(other: string)`
+- **`SemVerExt` on `SemVer`:**
+  - `satisfies(req: VersionReq) -> bool`, `satisfiesStr(reqStr: string) -> Result<bool, string>`
+- **`SemVerListExt` on `List<SemVer>`:**
+  - `sorted()`, `sortedDesc()`, `maxVersion()`, `minVersion()`
+  - `matching(req: VersionReq)`, `maxMatching(req: VersionReq)`, `minMatching(req: VersionReq)`
 
 ## Local Development
 

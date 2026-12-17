@@ -2,6 +2,19 @@
 
 All notable changes to `semver` will be documented in this file.
 
+## [0.2.0] - 2026-12-17
+
+### Added
+- **Dart-Style Extensions (`src/extensions.pace`):**
+  - `SemVerStringExt` on `string`: `toSemVer()`, `toSemVerLenient()`, `toVersionReq()`, `isValidSemVer()`, `satisfies()`, `satisfiesReq()`, `compareSemVer()`.
+  - `SemVerExt` on `SemVer`: `satisfies()`, `satisfiesStr()`.
+  - `SemVerListExt` on `List<SemVer>`: `sorted()`, `sortedDesc()`, `maxVersion()`, `minVersion()`, `matching()`, `maxMatching()`, `minMatching()`.
+- `SemVer.core()` to strip pre-release and build metadata while keeping `MAJOR.MINOR.PATCH`.
+- Support for space-separated AND comparators in `VersionReq.parse` (e.g. `">=1.2.0 <2.0.0"` and `">= 1.2.0 < 2.0.0"`).
+
+### Changed
+- **Pace 0.2.0 Compatibility:** Added explicit `export` on public declarations (`SemVer`, `VersionReq`, top-level helpers, and extensions), removed top-level `private` modifiers, and migrated `show` imports to `{ ... }` brace imports.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

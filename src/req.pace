@@ -1,15 +1,15 @@
 /// SemVer version requirement parsing and matching (`VersionReq`).
 
-import version show SemVer
+import version { SemVer }
 
-private let _OP_EXACT = 0
-private let _OP_GT = 1
-private let _OP_GE = 2
-private let _OP_LT = 3
-private let _OP_LE = 4
-private let _OP_TILDE = 5
-private let _OP_CARET = 6
-private let _OP_WILDCARD = 7
+let _OP_EXACT = 0
+let _OP_GT = 1
+let _OP_GE = 2
+let _OP_LT = 3
+let _OP_LE = 4
+let _OP_TILDE = 5
+let _OP_CARET = 6
+let _OP_WILDCARD = 7
 
 class _Comparator {
     var op: int
@@ -30,16 +30,19 @@ class _Comparator {
         if self.prerelease.len == 0 {
             return false
         }
+
         let minVal = if self.minor < 0 {
             0
         } else {
             self.minor
         }
+
         let patVal = if self.patch < 0 {
             0
         } else {
             self.patch
         }
+
         return self.major == v.major && minVal == v.minor && patVal == v.patch
     }
 
@@ -48,96 +51,128 @@ class _Comparator {
             if self.major < 0 {
                 return true
             }
+
             if v.major != self.major {
                 return false
             }
+
             if self.minor >= 0 && v.minor != self.minor {
                 return false
             }
+
             if self.patch >= 0 && v.patch != self.patch {
                 return false
             }
+
             return true
         }
+
         let minVal = if self.minor < 0 {
             0
         } else {
             self.minor
         }
+
         let patVal = if self.patch < 0 {
             0
         } else {
             self.patch
         }
+
         let target = SemVer(self.major, minVal, patVal, self.prerelease, [])
+
         if self.op == _OP_EXACT {
             if self.minor < 0 {
                 return v.major == self.major
             }
+
             if self.patch < 0 {
                 return v.major == self.major && v.minor == minVal
             }
+
             return v.equals(target)
         }
+
         if self.op == _OP_GT {
             if self.minor < 0 {
                 return v.major > self.major
             }
+
             if self.patch < 0 {
-                return v.major > self.major || (v.major == self.major && v.minor > minVal)
+                return v.major > self.major || v.major == self.major && v.minor > minVal
             }
+
             return v.gt(target)
         }
+
         if self.op == _OP_GE {
             return v.ge(target)
         }
+
         if self.op == _OP_LT {
             return v.lt(target)
         }
+
         if self.op == _OP_LE {
             if self.minor < 0 {
                 return v.major <= self.major
             }
+
             if self.patch < 0 {
-                return v.major < self.major || (v.major == self.major && v.minor <= minVal)
+                return v.major < self.major || v.major == self.major && v.minor <= minVal
             }
+
             return v.le(target)
         }
+
         if self.op == _OP_TILDE {
             if v.lt(target) {
                 return false
             }
+
             let uMaj = if self.minor < 0 {
                 self.major + 1
             } else {
                 self.major
             }
+
             let uMin = if self.minor < 0 {
                 0
             } else {
                 minVal + 1
             }
+
             let upper = SemVer(uMaj, uMin, 0, [], [])
             return v.lt(upper)
         }
+
         // _OP_CARET
         if v.lt(target) {
             return false
         }
+
         var uMaj = 0
         var uMin = 0
         var uPat = 0
+
         if self.major > 0 {
             uMaj = self.major + 1
-        } else if self.minor < 0 {
-            uMaj = 1
-        } else if minVal > 0 {
-            uMin = minVal + 1
-        } else if self.patch < 0 {
-            uMin = 1
         } else {
-            uPat = patVal + 1
+            if self.minor < 0 {
+                uMaj = 1
+            } else {
+                if minVal > 0 {
+                    uMin = minVal + 1
+                } else {
+                    if self.patch < 0 {
+                        uMin = 1
+                    } else {
+                        uPat = patVal + 1
+                    }
+                }
+            }
         }
+
         let upper = SemVer(uMaj, uMin, uPat, [], [])
         return v.lt(upper)
     }
@@ -147,41 +182,59 @@ class _Comparator {
             if self.major < 0 {
                 return "*"
             }
+
             if self.minor < 0 {
                 return "${self.major}.*"
             }
+
             return "${self.major}.${self.minor}.*"
         }
+
         let prefix = if self.op == _OP_EXACT {
             "="
-        } else if self.op == _OP_GT {
-            ">"
-        } else if self.op == _OP_GE {
-            ">="
-        } else if self.op == _OP_LT {
-            "<"
-        } else if self.op == _OP_LE {
-            "<="
-        } else if self.op == _OP_TILDE {
-            "~"
         } else {
-            "^"
+            if self.op == _OP_GT {
+                ">"
+            } else {
+                if self.op == _OP_GE {
+                    ">="
+                } else {
+                    if self.op == _OP_LT {
+                        "<"
+                    } else {
+                        if self.op == _OP_LE {
+                            "<="
+                        } else {
+                            if self.op == _OP_TILDE {
+                                "~"
+                            } else {
+                                "^"
+                            }
+                        }
+                    }
+                }
+            }
         }
+
         let sb = StringBuilder()
         sb.append(prefix)
         sb.appendInt(self.major)
+
         if self.minor >= 0 {
             sb.append(".")
             sb.appendInt(self.minor)
+
             if self.patch >= 0 {
                 sb.append(".")
                 sb.appendInt(self.patch)
             }
         }
+
         if self.prerelease.len > 0 {
             sb.append("-")
             sb.append(self.prerelease.join("."))
         }
+
         return sb.toString()
     }
 }
@@ -194,156 +247,266 @@ class _Clause {
     }
 }
 
-private fn _parseReqUint(s: string) -> Result<int, string> {
+fn _parseReqUint(s: string) -> Result<int, string> {
     if s.byteLen == 0 {
         return error("Empty version number in requirement")
     }
+
     if s.byteLen > 1 && s.byteAt(0) == 48 {
         return error("Leading zeros not allowed in requirement component '${s}'")
     }
+
     var i = 0
+
     while i < s.byteLen {
         let b = s.byteAt(i)
+
         if b < 48 || b > 57 {
             return error("Invalid numeric component '${s}' in requirement")
         }
+
         i = i + 1
     }
+
     let val = s.toInt() catch _ {
         return error("Version number '${s}' overflows integer range")
     }
+
     return ok(val)
 }
 
-private fn _isWildcard(s: string) -> bool {
+fn _isWildcard(s: string) -> bool {
     return s == "*" || s == "x" || s == "X"
 }
 
-private fn _parseComparator(rawToken: string) -> Result<_Comparator, string> {
+fn _parseComparator(rawToken: string) -> Result<_Comparator, string> {
     let tok = rawToken.trim()
+
     if tok.byteLen == 0 {
         return error("Empty comparator in version requirement")
     }
+
     if _isWildcard(tok) {
         return ok(_Comparator(_OP_WILDCARD, -1, -1, -1, []))
     }
+
     var op = _OP_EXACT
     var rest = tok
+
     if tok.startsWith(">=") {
         op = _OP_GE
         rest = tok.sliceBytes(2, tok.byteLen).trim()
-    } else if tok.startsWith("<=") {
-        op = _OP_LE
-        rest = tok.sliceBytes(2, tok.byteLen).trim()
-    } else if tok.startsWith(">") {
-        op = _OP_GT
-        rest = tok.sliceBytes(1, tok.byteLen).trim()
-    } else if tok.startsWith("<") {
-        op = _OP_LT
-        rest = tok.sliceBytes(1, tok.byteLen).trim()
-    } else if tok.startsWith("=") {
-        op = _OP_EXACT
-        rest = tok.sliceBytes(1, tok.byteLen).trim()
-    } else if tok.startsWith("^") {
-        op = _OP_CARET
-        rest = tok.sliceBytes(1, tok.byteLen).trim()
-    } else if tok.startsWith("~") {
-        op = _OP_TILDE
-        rest = tok.sliceBytes(1, tok.byteLen).trim()
+    } else {
+        if tok.startsWith("<=") {
+            op = _OP_LE
+            rest = tok.sliceBytes(2, tok.byteLen).trim()
+        } else {
+            if tok.startsWith(">") {
+                op = _OP_GT
+                rest = tok.sliceBytes(1, tok.byteLen).trim()
+            } else {
+                if tok.startsWith("<") {
+                    op = _OP_LT
+                    rest = tok.sliceBytes(1, tok.byteLen).trim()
+                } else {
+                    if tok.startsWith("=") {
+                        op = _OP_EXACT
+                        rest = tok.sliceBytes(1, tok.byteLen).trim()
+                    } else {
+                        if tok.startsWith("^") {
+                            op = _OP_CARET
+                            rest = tok.sliceBytes(1, tok.byteLen).trim()
+                        } else {
+                            if tok.startsWith("~") {
+                                op = _OP_TILDE
+                                rest = tok.sliceBytes(1, tok.byteLen).trim()
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
+
     if rest.byteLen == 0 {
         return error("Missing version after operator in '${tok}'")
     }
+
     if rest.byteAt(0) == 118 || rest.byteAt(0) == 86 {
         rest = rest.sliceBytes(1, rest.byteLen)
     }
+
     // Strip optional build metadata (+...) in requirement comparators
     let plusIdx = rest.indexOf("+")
+
     if plusIdx >= 0 {
         let buildTail = rest.sliceBytes(plusIdx + 1, rest.byteLen)
+
         if buildTail.byteLen == 0 {
             return error("Empty build metadata in requirement '${tok}'")
         }
+
         rest = rest.sliceBytes(0, plusIdx)
     }
+
     var preIds: List<string> = []
     let dashIdx = rest.indexOf("-")
+
     if dashIdx >= 0 {
         let preStr = rest.sliceBytes(dashIdx + 1, rest.byteLen)
+
         if preStr.byteLen == 0 {
             return error("Empty pre-release tag in requirement '${tok}'")
         }
+
         let dummy = SemVer.parse("0.0.0-${preStr}")?
         preIds = dummy.prerelease
         rest = rest.sliceBytes(0, dashIdx)
     }
+
     let parts = rest.split(".")
+
     if parts.len < 1 || parts.len > 3 {
         return error("Invalid version comparator '${tok}'")
     }
+
     if _isWildcard(parts[0]) {
         if parts.len != 1 || op != _OP_EXACT || preIds.len > 0 {
             return error("Invalid wildcard comparator '${tok}'")
         }
+
         return ok(_Comparator(_OP_WILDCARD, -1, -1, -1, []))
     }
+
     let maj = _parseReqUint(parts[0])?
     var min = -1
     var pat = -1
+
     if parts.len >= 2 {
         if _isWildcard(parts[1]) {
             if op != _OP_EXACT || preIds.len > 0 {
                 return error("Wildcard not allowed with operator or pre-release in '${tok}'")
             }
+
             if parts.len == 3 && !_isWildcard(parts[2]) {
                 return error("Invalid wildcard comparator '${tok}'")
             }
+
             return ok(_Comparator(_OP_WILDCARD, maj, -1, -1, []))
         }
+
         min = _parseReqUint(parts[1])?
     }
+
     if parts.len == 3 {
         if _isWildcard(parts[2]) {
             if op != _OP_EXACT || preIds.len > 0 {
                 return error("Wildcard not allowed with operator or pre-release in '${tok}'")
             }
+
             return ok(_Comparator(_OP_WILDCARD, maj, min, -1, []))
         }
+
         pat = _parseReqUint(parts[2])?
     }
+
     if preIds.len > 0 && (min < 0 || pat < 0) {
         return error("Pre-release tag requires MAJOR.MINOR.PATCH in '${tok}'")
     }
+
     return ok(_Comparator(op, maj, min, pat, preIds))
 }
 
-private fn _clauseMatches(clause: List<_Comparator>, v: SemVer) -> bool {
+fn _clauseMatches(clause: List<_Comparator>, v: SemVer) -> bool {
     var i = 0
+
     while i < clause.len {
         if !clause[i].matches(v) {
             return false
         }
+
         i = i + 1
     }
+
     if v.isPrerelease() {
         var hasMatchingPre = false
         var j = 0
+
         while j < clause.len {
             if clause[j].hasPrereleaseSameTuple(v) {
                 hasMatchingPre = true
                 break
             }
+
             j = j + 1
         }
+
         if !hasMatchingPre {
             return false
         }
     }
+
     return true
 }
 
-/// A parsed SemVer version requirement (supporting `=`, `>`, `>=`, `<`, `<=`, `^`, `~`, `*`, `,`, and `||`).
-class VersionReq {
+fn _isOperatorOnly(s: string) -> bool {
+    return s == "=" || s == ">" || s == ">=" || s == "<" || s == "<=" || s == "^" || s == "~"
+}
+
+fn _splitAndComparators(clauseStr: string) -> List<string> {
+    var tokens: List<string> = []
+    let andParts = clauseStr.split(",")
+    var i = 0
+
+    while i < andParts.len {
+        let seg = andParts[i].trim()
+
+        if seg.byteLen == 0 {
+            tokens.push("")
+            i = i + 1
+            continue
+        }
+
+        let words = seg.split(" ")
+        var w = 0
+
+        while w < words.len {
+            let word = words[w].trim()
+
+            if word.byteLen == 0 {
+                w = w + 1
+                continue
+            }
+
+            if _isOperatorOnly(word) {
+                // Combine e.g. ">= 1.2.0" into ">=1.2.0"
+                var nextW = w + 1
+
+                while nextW < words.len && words[nextW].trim().byteLen == 0 {
+                    nextW = nextW + 1
+                }
+
+                if nextW < words.len {
+                    tokens.push("${word}${words[nextW].trim()}")
+                    w = nextW + 1
+                } else {
+                    tokens.push(word)
+                    w = w + 1
+                }
+            } else {
+                tokens.push(word)
+                w = w + 1
+            }
+        }
+
+        i = i + 1
+    }
+
+    return tokens
+}
+
+/// A parsed SemVer version requirement (supporting `=`, `>`, `>=`, `<`, `<=`, `^`, `~`, `*`, `,`, space-separated comparators, and `||`).
+export class VersionReq {
     var _clauses: List<_Clause>
 
     fn init(clauses: List<_Clause>) {
@@ -363,40 +526,51 @@ class VersionReq {
     /// Parses a version requirement string (e.g. `"^1.2.0"`, `">=1.0.0, <2.0.0"`, `"^1.0 || ^2.0"`).
     static fn parse(input: string) -> Result<VersionReq, string> {
         let trimmed = input.trim()
+
         if trimmed.byteLen == 0 {
             return error("Empty version requirement")
         }
+
         let orParts = trimmed.split("||")
         var clauses: List<_Clause> = []
         var i = 0
+
         while i < orParts.len {
             let clauseStr = orParts[i].trim()
+
             if clauseStr.byteLen == 0 {
                 return error("Empty clause in version requirement '${input}'")
             }
-            let andParts = clauseStr.split(",")
+
+            let andParts = _splitAndComparators(clauseStr)
             var comps: List<_Comparator> = []
             var j = 0
+
             while j < andParts.len {
                 let comp = _parseComparator(andParts[j])?
                 comps.push(comp)
                 j = j + 1
             }
+
             clauses.push(_Clause(comps))
             i = i + 1
         }
+
         return ok(VersionReq(clauses))
     }
 
     /// Returns `true` if `v` satisfies this requirement.
     fn matches(v: SemVer) -> bool {
         var i = 0
+
         while i < self._clauses.len {
             if _clauseMatches(self._clauses[i].comps, v) {
                 return true
             }
+
             i = i + 1
         }
+
         return false
     }
 
@@ -404,17 +578,21 @@ class VersionReq {
     fn toString() -> string {
         var orStrs: List<string> = []
         var i = 0
+
         while i < self._clauses.len {
             let clause = self._clauses[i].comps
             var andStrs: List<string> = []
             var j = 0
+
             while j < clause.len {
                 andStrs.push(clause[j].toString())
                 j = j + 1
             }
+
             orStrs.push(andStrs.join(", "))
             i = i + 1
         }
+
         return orStrs.join(" || ")
     }
 }
