@@ -1,6 +1,34 @@
 /// SemVer version requirement parsing and matching (`VersionReq`).
 
-import version { SemVer }
+import version { SemVer, _comparePrerelease }
+
+fn _cmpVersionTuple(v: SemVer, major: int, minor: int, patch: int, prerelease: List<string>) -> int {
+    if v.major != major {
+        if v.major < major {
+            return -1
+        }
+
+        return 1
+    }
+
+    if v.minor != minor {
+        if v.minor < minor {
+            return -1
+        }
+
+        return 1
+    }
+
+    if v.patch != patch {
+        if v.patch < patch {
+            return -1
+        }
+
+        return 1
+    }
+
+    return _comparePrerelease(v.prerelease, prerelease)
+}
 
 let _OP_EXACT = 0
 let _OP_GT = 1
@@ -79,7 +107,7 @@ class _Comparator {
             self.patch
         }
 
-        let target = SemVer(self.major, minVal, patVal, self.prerelease, [])
+        let cmp = _cmpVersionTuple(v, self.major, minVal, patVal, self.prerelease)
 
         if self.op == _OP_EXACT {
             if self.minor < 0 {
@@ -90,7 +118,7 @@ class _Comparator {
                 return v.major == self.major && v.minor == minVal
             }
 
-            return v.equals(target)
+            return cmp == 0
         }
 
         if self.op == _OP_GT {
@@ -102,15 +130,15 @@ class _Comparator {
                 return v.major > self.major || v.major == self.major && v.minor > minVal
             }
 
-            return v.gt(target)
+            return cmp > 0
         }
 
         if self.op == _OP_GE {
-            return v.ge(target)
+            return cmp >= 0
         }
 
         if self.op == _OP_LT {
-            return v.lt(target)
+            return cmp < 0
         }
 
         if self.op == _OP_LE {
@@ -122,11 +150,11 @@ class _Comparator {
                 return v.major < self.major || v.major == self.major && v.minor <= minVal
             }
 
-            return v.le(target)
+            return cmp <= 0
         }
 
         if self.op == _OP_TILDE {
-            if v.lt(target) {
+            if cmp < 0 {
                 return false
             }
 
@@ -142,12 +170,11 @@ class _Comparator {
                 minVal + 1
             }
 
-            let upper = SemVer(uMaj, uMin, 0, [], [])
-            return v.lt(upper)
+            return _cmpVersionTuple(v, uMaj, uMin, 0, []) < 0
         }
 
         // _OP_CARET
-        if v.lt(target) {
+        if cmp < 0 {
             return false
         }
 
@@ -173,8 +200,7 @@ class _Comparator {
             }
         }
 
-        let upper = SemVer(uMaj, uMin, uPat, [], [])
-        return v.lt(upper)
+        return _cmpVersionTuple(v, uMaj, uMin, uPat, []) < 0
     }
 
     fn toString() -> string {
@@ -336,7 +362,7 @@ fn _parseComparator(rawToken: string) -> Result<_Comparator, string> {
         rest = rest.sliceBytes(1, rest.byteLen)
     }
 
-    // Strip optional build metadata (+...) in requirement comparators
+    // Strip and validate optional build metadata (+...) in requirement comparators
     let plusIdx = rest.indexOf("+")
 
     if plusIdx >= 0 {
@@ -346,6 +372,7 @@ fn _parseComparator(rawToken: string) -> Result<_Comparator, string> {
             return error("Empty build metadata in requirement '${tok}'")
         }
 
+        let _ = SemVer.parse("0.0.0+${buildTail}")?
         rest = rest.sliceBytes(0, plusIdx)
     }
 

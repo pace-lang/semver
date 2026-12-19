@@ -159,7 +159,7 @@ fn _compareAsciiStrings(a: string, b: string) -> int {
     return 0
 }
 
-fn _comparePrerelease(a: List<string>, b: List<string>) -> int {
+export fn _comparePrerelease(a: List<string>, b: List<string>) -> int {
     if a.len == 0 && b.len == 0 {
         return 0
     }

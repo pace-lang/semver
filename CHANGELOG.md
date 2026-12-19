@@ -2,6 +2,15 @@
 
 All notable changes to `semver` will be documented in this file.
 
+## [0.3.0] - 2026-12-19
+
+### Fixed
+- Validate build metadata identifier characters in `VersionReq` comparators (e.g. rejects `>=1.2.3+bad!char`), matching `SemVer.parse()`.
+
+### Changed
+- **Performance:** Eliminated per-call `SemVer` allocations in `_Comparator.matches()` by comparing `(major, minor, patch, prerelease)` tuples directly via `_cmpVersionTuple()` and reusing `_comparePrerelease()`.
+- Updated `[environment].sdk` to `>=0.3.0` (and `example/pace.toml`), and updated `repository` to `https://github.com/pace-lang/semver`.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
