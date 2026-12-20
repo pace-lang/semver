@@ -2,6 +2,22 @@
 
 All notable changes to `semver` will be documented in this file.
 
+## [1.0.0] - 2026-12-20
+
+First stable release of `semver` (pure Pace, zero native dependencies).
+
+### Fixed
+- Removed duplicate `export import extensions` in `src/lib.pace`.
+- Support tab-separated (`\t`) AND comparators in `VersionReq.parse()` (e.g. `">=1.2.0\t<2.0.0"`).
+- Report `"Missing version after operator"` when stripping `v`/`V` leaves an empty version (e.g. `"^v"`, `">=v"`).
+
+### Changed
+- **Performance:** Upgraded `SemVerListExt.sorted()` to a stable O(n log n) merge sort with an insertion-sort cutoff for small lists (`<= 16`).
+- Documented exact `(major, minor, patch)` pre-release tuple scoping on `VersionReq`.
+
+### Tests
+- Added coverage for tab-separated comparators, bare operator + `v`/`V` prefix errors, overflow/leading-zero edge cases, and merge-sort stability on `> 16` items.
+
 ## [0.3.0] - 2026-12-19
 
 ### Fixed

@@ -1,19 +1,21 @@
 import semver { SemVer, VersionReq, SemVerStringExt, SemVerListExt }
 
 fn main() {
-    let v = "1.4.2-rc.1+build.42".toSemVer()!
+    let v = "v1.4.2-rc.1+build.42".toSemVerLenient()!
     println("Parsed: ${v.toString()} (prerelease=${v.isPrerelease()}, stable=${v.isStable()})")
 
     let next = v.bumpMinor()
-    println("Next minor: ${next.toString()}")
+    println("Next minor: ${next.toString()} (core=${v.core().toString()})")
 
-    let req = ">=1.2.0 <2.0.0".toVersionReq()!
+    let req = ">=1.2.0 <2.0.0 || ^3.0.0".toVersionReq()!
     println("${next.toString()} matches ${req.toString()}: ${req.matches(next)}")
 
-    let ok = "1.5.0".satisfies("^1.2.0")!
-    println("1.5.0 satisfies ^1.2.0: ${ok}")
+    let candidates = ["3.2.0".toSemVer()!, "1.0.0".toSemVer()!, "1.4.0".toSemVer()!, "2.0.0".toSemVer()!, "1.10.0-beta.1".toSemVer()!, "1.10.0".toSemVer()!]
 
-    let candidates = ["1.0.0".toSemVer()!, "1.4.0".toSemVer()!, "2.0.0".toSemVer()!]
-    let best = candidates.maxMatching(req)!
-    println("Best matching ${req.toString()}: ${best.toString()}")
+    let sorted = candidates.sorted()
+    println("Sorted (${sorted.len}): ${sorted[0].toString()} .. ${sorted[sorted.len - 1].toString()}")
+
+    let low = candidates.minMatching(req)!
+    let high = candidates.maxMatching(req)!
+    println("Best matching ${req.toString()}: min=${low.toString()}, max=${high.toString()}")
 }

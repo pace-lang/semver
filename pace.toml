@@ -1,6 +1,6 @@
 [package]
 name = "semver"
-version = "0.3.0"
+version = "1.0.0"
 description = "SemVer 2.0.0 parsing, comparison, and version requirement matching for Pace"
 license = "MIT"
 authors = ["Pace Team"]

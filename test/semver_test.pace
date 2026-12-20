@@ -151,6 +151,22 @@ fn main() {
         let r2 = ">= 1.2.0 < 2.0.0".toVersionReq()!
         assertTrue(r2.matches("1.2.0".toSemVer()!))
         assertFalse(r2.matches("1.1.9".toSemVer()!))
+
+        let r3 = ">=1.2.0\t<2.0.0".toVersionReq()!
+        assertTrue(r3.matches("1.5.0".toSemVer()!))
+        assertFalse(r3.matches("2.0.0".toSemVer()!))
+
+        assertErr(semver.parseReq("^v"))
+        assertErr(semver.parseReq(">=v"))
+    })
+
+    test("SemVer overflow and leading-zero edge cases", () => {
+        assertErr(SemVer.parse("99999999999999999999999999.0.0"))
+        assertErr(SemVer.parse("0.01.0"))
+        assertErr(SemVer.parse("1.0.0-00"))
+        assertOk(SemVer.parse("1.0.0+001"))
+        assertErr(semver.parseReq("01.0.0"))
+        assertErr(semver.parseReq("99999999999999999999999999.0.0"))
     })
 
     test("SemVerStringExt and SemVerExt extensions", () => {
@@ -197,5 +213,67 @@ fn main() {
         assertNull(empty.minVersion())
         assertNull(versions.maxMatching(">=9.0.0".toVersionReq()!))
         assertNull(versions.minMatching(">=9.0.0".toVersionReq()!))
+
+        // Merge-sort path (> 16 items) preserves stability on equal precedence
+        var big: List<SemVer> = []
+        var k = 20
+
+        while k >= 1 {
+            if k == 10 {
+                big.push("1.0.0+first".toSemVer()!)
+                big.push("1.0.0+second".toSemVer()!)
+            }
+
+            big.push(SemVer(0, k, 0))
+            k = k - 1
+        }
+
+        let bigSorted = big.sorted()
+        assertEq(bigSorted.len, 22)
+        assertEq(bigSorted[0].toString(), "0.1.0")
+        assertEq(bigSorted[19].toString(), "0.20.0")
+        assertEq(bigSorted[20].toString(), "1.0.0+first")
+        assertEq(bigSorted[21].toString(), "1.0.0+second")
+    })
+
+    test("SemVer numeric vs alphanumeric pre-release precedence", () => {
+        assertOk(SemVer.parse("1.0.0-0"))
+        assertEq(semver.compare("1.0.0-1", "1.0.0-alpha")!, -1)
+        assertEq(semver.compare("1.0.0-2", "1.0.0-10")!, -1)
+        assertEq(semver.compare("1.0.0-alpha.1", "1.0.0-alpha.beta")!, -1)
+        assertEq(semver.compare("1.0.0-alpha.beta", "1.0.0-alpha.beta.1")!, -1)
+        assertEq(semver.compare("1.0.0-alpha+1", "1.0.0-alpha+999")!, 0)
+    })
+
+    test("VersionReq partial ranges, x/X wildcards, build metadata, and formatting", () => {
+        // Partial caret & tilde
+        assertTrue(semver.satisfies("0.9.9", "^0")!)
+        assertFalse(semver.satisfies("1.0.0", "^0")!)
+        assertTrue(semver.satisfies("0.0.9", "^0.0")!)
+        assertFalse(semver.satisfies("0.1.0", "^0.0")!)
+        assertTrue(semver.satisfies("1.2.9", "~1.2")!)
+        assertFalse(semver.satisfies("1.3.0", "~1.2")!)
+
+        // Partial inequalities
+        assertFalse(semver.satisfies("1.2.9", ">1.2")!)
+        assertTrue(semver.satisfies("1.3.0", ">1.2")!)
+        assertTrue(semver.satisfies("1.2.9", "<=1.2")!)
+        assertFalse(semver.satisfies("1.3.0", "<=1.2")!)
+
+        // x / X wildcards
+        assertTrue(semver.satisfies("3.4.5", "x")!)
+        assertTrue(semver.satisfies("1.9.0", "1.x")!)
+        assertFalse(semver.satisfies("2.0.0", "1.x")!)
+        assertTrue(semver.satisfies("1.2.7", "1.2.X")!)
+        assertFalse(semver.satisfies("1.3.0", "1.2.X")!)
+
+        // Build metadata in requirements
+        assertTrue(semver.satisfies("1.2.3", ">=1.2.3+build.1")!)
+        assertErr(semver.parseReq(">=1.2.3+bad!char"))
+        assertErr(semver.parseReq(">=1.2.3+"))
+
+        // Normalized toString()
+        let r = ">= 1.2.0 < 2.0.0 || ^3.0".toVersionReq()!
+        assertEq(r.toString(), ">=1.2.0, <2.0.0 || ^3.0")
     })
 }

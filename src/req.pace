@@ -360,6 +360,10 @@ fn _parseComparator(rawToken: string) -> Result<_Comparator, string> {
 
     if rest.byteAt(0) == 118 || rest.byteAt(0) == 86 {
         rest = rest.sliceBytes(1, rest.byteLen)
+
+        if rest.byteLen == 0 {
+            return error("Missing version after operator in '${tok}'")
+        }
     }
 
     // Strip and validate optional build metadata (+...) in requirement comparators
@@ -494,7 +498,7 @@ fn _splitAndComparators(clauseStr: string) -> List<string> {
             continue
         }
 
-        let words = seg.split(" ")
+        let words = seg.replace("\t", " ").split(" ")
         var w = 0
 
         while w < words.len {
@@ -532,7 +536,10 @@ fn _splitAndComparators(clauseStr: string) -> List<string> {
     return tokens
 }
 
-/// A parsed SemVer version requirement (supporting `=`, `>`, `>=`, `<`, `<=`, `^`, `~`, `*`, `,`, space-separated comparators, and `||`).
+/// A parsed SemVer version requirement (supporting `=`, `>`, `>=`, `<`, `<=`, `^`, `~`, `*`, `,`, whitespace-separated comparators, and `||`).
+///
+/// Pre-release versions only match an AND clause when at least one comparator in that
+/// clause specifies a pre-release tag on the exact same `MAJOR.MINOR.PATCH` tuple.
 export class VersionReq {
     var _clauses: List<_Clause>
 

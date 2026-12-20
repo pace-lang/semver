@@ -3,7 +3,6 @@
 export import extensions
 export import req
 export import version
-export import extensions
 
 /// Parses a strict SemVer 2.0.0 string into a `SemVer`.
 export fn parse(input: string) -> Result<SemVer, string> {
